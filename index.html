@@ -30,6 +30,7 @@
   /* series (mismos colores que la GUI) */
   --c-temp: #f85252; --c-hum: #38bdf8; --c-lux: #facc15;
   --c-volt: #f472b6; --c-corr: #2dd4bf; --c-pot: #a78bfa; --c-ene: #fb923c;
+  --pos: #3b82f6; --neg: #f97316;   /* correlacion positiva / negativa (divergente) */
   --shadow: 0 6px 18px rgba(0,0,0,.40);
   --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --f-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -158,14 +159,52 @@ details summary::before { content: "▸"; color: var(--muted); transition: trans
 details[open] summary::before { transform: rotate(90deg); }
 details .tabla-wrap { margin-top: 12px; }
 
+/* ---------- gauges ---------- */
+.gauges { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.gauge { text-align: center; background: var(--card-2); border-radius: 12px; padding: 12px 8px 10px; min-width: 0; }
+.gauge svg { width: 100%; max-width: 200px; height: auto; display: block; margin: 0 auto; }
+.gauge .gn { font-weight: 600; font-size: 13.5px; margin-top: 2px; }
+.gauge .gr { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.g-fondo { fill: none; stroke: var(--grid); stroke-width: 14; stroke-linecap: round; }
+.g-val   { fill: none; stroke: var(--serie); stroke-width: 14; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.g-mark  { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; opacity: .75; }
+.g-num   { fill: var(--text); font: 700 26px var(--f-display); }
+.g-u     { fill: var(--muted); font: 600 12px var(--f-body); }
+.g-esc   { fill: var(--faint); font: 11px var(--f-body); }
+@media (prefers-reduced-motion: reduce) { .g-val { transition: none; } }
+
+/* ---------- correlacion ---------- */
+.corr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; margin-top: 12px; }
+.corr .lienzo { position: relative; height: 330px; }
+.ejes { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.ejes label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.ejes select { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); }
+.ejes select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbox { background: var(--card-2); border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
+.rbox .k { font-size: 12px; color: var(--muted); }
+.rbox .r { font: 700 34px/1.1 var(--f-display); }
+.rbox .txt { font-weight: 600; }
+.rbox .det { font-size: 12.5px; color: var(--muted); }
+.matriz { border-collapse: separate; border-spacing: 3px; width: 100%; font-size: 12.5px; }
+.matriz th { font-size: 11px; text-transform: none; letter-spacing: 0; padding: 4px; text-align: center; border: 0; }
+.matriz th:first-child { text-align: right; }
+.matriz td { text-align: center; padding: 7px 4px; border: 0; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.matriz td.diag { cursor: default; color: var(--faint); background: var(--card-2); }
+.matriz td.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.leyenda-r { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+.leyenda-r .barra-r { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--neg), var(--card-2), var(--pos)); }
+
 .aviso { display: none; padding: 12px 14px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-weight: 600; }
 footer { color: var(--faint); font-size: 12.5px; padding-block: 0 28px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 footer a { color: var(--muted); }
 
-@media (max-width: 1080px) { .vars { grid-template-columns: repeat(2, minmax(0, 1fr)); } .info { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1080px) { .vars { grid-template-columns: repeat(2, minmax(0, 1fr)); } .info { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gauges { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px)  { .corr { grid-template-columns: 1fr; } }
 @media (max-width: 760px)  { .fila2 { grid-template-columns: 1fr; } }
 @media (max-width: 620px)  {
   .vars { grid-template-columns: 1fr; }
+  .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .corr .lienzo { height: 270px; }
   .head-der { margin-left: 0; }
   .titulos h1 { font-size: 20px; }
   .hist .lienzo { height: 260px; }
@@ -218,6 +257,14 @@ footer a { color: var(--muted); }
 
   <section class="vars" id="vars"></section>
 
+  <section class="panel">
+    <div class="barra">
+      <h2>Indicadores en tiempo real</h2>
+      <span class="sub">Valor actual sobre la escala de cada sensor · las marcas son el mínimo y el máximo de la ventana</span>
+    </div>
+    <div class="gauges" id="gauges"></div>
+  </section>
+
   <section class="fila2">
     <div class="panel ene">
       <h3>Energía acumulada</h3>
@@ -250,6 +297,31 @@ footer a { color: var(--muted); }
     </div>
     <div class="lienzo"><canvas id="gHist" aria-label="Gráfica histórica de la variable seleccionada"></canvas></div>
     <div class="resumen" id="histRes"></div>
+  </section>
+
+  <section class="panel">
+    <div class="barra">
+      <h2>Correlación entre variables</h2>
+      <div class="ejes empuje">
+        <label for="selX">Eje X <select id="selX"></select></label>
+        <label for="selY">Eje Y <select id="selY"></select></label>
+      </div>
+    </div>
+    <div class="corr">
+      <div class="lienzo"><canvas id="gCorr" aria-label="Diagrama de dispersión entre las dos variables elegidas"></canvas></div>
+      <div style="display:grid; gap:12px; align-content:start; min-width:0">
+        <div class="rbox">
+          <span class="k">Coeficiente de Pearson (r)</span>
+          <span class="r num" id="rVal">--</span>
+          <span class="txt" id="rTxt">--</span>
+          <span class="det num" id="rDet">--</span>
+        </div>
+        <div class="tabla-wrap">
+          <table class="matriz" id="tMatriz"></table>
+          <div class="leyenda-r"><span>−1</span><span class="barra-r"></span><span>+1</span></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="panel">
@@ -306,7 +378,11 @@ let datos = [];          // [{t:Date, id, v:{field1..8}, status}]
 let ventanaH = 24;
 let varHist = 'temp';
 let graf = null;
+let grafCorr = null;
+let corrX = 'lux', corrY = 'temp';      // por defecto: luz solar vs temperatura del secador
 let errorCont = 0;
+// Escala de cada gauge (se amplia sola si un valor la supera)
+const ESCALA = { temp: [0, 60], hum: [0, 100], lux: [0, 100000], volt: [0, 12], corr: [0, 1], pot: [0, 5] };
 
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -358,6 +434,14 @@ function construir() {
   $('ventanas').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
     ventanaH = +b.dataset.h; marcar($('ventanas'), b); pintar();
   }));
+
+  construirGauges();
+  ['selX', 'selY'].forEach((s, k) => {
+    const el = $(s);
+    VARS.forEach(v => { const o = document.createElement('option'); o.value = v.id; o.textContent = `${v.nombre} (${v.unidad})`; el.appendChild(o); });
+    el.value = k ? corrY : corrX;
+    el.addEventListener('change', () => { corrX = $('selX').value; corrY = $('selY').value; pintarCorrelacion(enVentana()); });
+  });
 
   $('btnCsv').addEventListener('click', descargarCsv);
   $('eCanal').textContent = CANAL;
@@ -492,8 +576,161 @@ function pintar() {
 
   $('eUltimo').textContent = ult ? fechaHora(ult.t) : '--';
   revisarEstado();
+  pintarGauges(ven);
   pintarHistorico();
+  pintarCorrelacion(ven);
   pintarTablas(ven);
+}
+
+// ============================ GAUGES ============================
+function construirGauges() {
+  const g = $('gauges');
+  const arco = 'M20 100 A80 80 0 0 1 180 100';
+  VARS.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'gauge';
+    d.style.setProperty('--serie', `var(${v.color})`);
+    d.innerHTML = `
+      <svg viewBox="0 0 200 124" role="img" aria-label="Indicador de ${v.nombre}">
+        <path class="g-fondo" d="${arco}" pathLength="100"/>
+        <path class="g-val" id="gv_${v.id}" d="${arco}" pathLength="100" stroke-dasharray="0 100"/>
+        <line class="g-mark" id="gmin_${v.id}" x1="100" y1="100" x2="100" y2="100"/>
+        <line class="g-mark" id="gmax_${v.id}" x1="100" y1="100" x2="100" y2="100"/>
+        <text class="g-num num" id="gt_${v.id}" x="100" y="86" text-anchor="middle">--</text>
+        <text class="g-u" x="100" y="104" text-anchor="middle">${v.unidad}</text>
+        <text class="g-esc num" id="g0_${v.id}" x="20" y="121" text-anchor="middle">0</text>
+        <text class="g-esc num" id="g1_${v.id}" x="180" y="121" text-anchor="middle">--</text>
+      </svg>
+      <div class="gn">${v.nombre}</div>
+      <div class="gr num" id="grng_${v.id}">&nbsp;</div>`;
+    g.appendChild(d);
+  });
+}
+function techo(x) {                                    // redondeo "bonito" hacia arriba: 1, 2, 5 x 10^k
+  if (!(x > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+function compacto(x) { return x >= 1000 ? (x / 1000).toLocaleString(ES, { maximumFractionDigits: 1 }) + ' k' : x.toLocaleString(ES); }
+function marca(el, p) {
+  const a = Math.PI * (1 - p), c = Math.cos(a), s = Math.sin(a);
+  el.setAttribute('x1', 100 + 66 * c); el.setAttribute('y1', 100 - 66 * s);
+  el.setAttribute('x2', 100 + 94 * c); el.setAttribute('y2', 100 - 94 * s);
+}
+function pintarGauges(ven) {
+  const ult = datos[datos.length - 1];
+  VARS.forEach(v => {
+    const e = estad(ven, v.f);
+    const u = ult ? ult.v[v.f] : null;
+    let [a, b] = ESCALA[v.id];
+    const pico = Math.max(u ?? 0, e.max ? e.max.x : 0);
+    if (pico > b) b = techo(pico);
+    const frac = x => Math.min(1, Math.max(0, (x - a) / (b - a)));
+    $('gv_' + v.id).setAttribute('stroke-dasharray', `${u == null ? 0 : frac(u) * 100} 100`);
+    $('gt_' + v.id).textContent = u == null ? '--' : (v.id === 'lux' && u >= 10000 ? compacto(Math.round(u)) : fmt(u, v.dec));
+    $('g0_' + v.id).textContent = compacto(a);
+    $('g1_' + v.id).textContent = compacto(b);
+    const mn = $('gmin_' + v.id), mx = $('gmax_' + v.id);
+    if (e.min) { marca(mn, frac(e.min.x)); marca(mx, frac(e.max.x)); mn.style.display = mx.style.display = ''; }
+    else mn.style.display = mx.style.display = 'none';
+    $('grng_' + v.id).textContent = e.min ? `mín ${fmt(e.min.x, v.dec)} · máx ${fmt(e.max.x, v.dec)}` : ' ';
+  });
+}
+
+// ============================ CORRELACION ============================
+function pearson(lista, fx, fy) {
+  const xs = [], ys = [];
+  for (const d of lista) { const x = d.v[fx], y = d.v[fy]; if (x != null && y != null) { xs.push(x); ys.push(y); } }
+  const n = xs.length;
+  if (n < 3) return { n, r: null, xs, ys };
+  const mx = xs.reduce((s, x) => s + x, 0) / n, my = ys.reduce((s, y) => s + y, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  if (sxx < 1e-12 || syy < 1e-12) return { n, r: null, xs, ys, plano: true };
+  const r = sxy / Math.sqrt(sxx * syy), m = sxy / sxx;
+  return { n, r, m, b: my - m * mx, xs, ys };
+}
+function fuerza(r) {
+  const a = Math.abs(r);
+  const f = a < 0.2 ? 'muy débil' : a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : a < 0.8 ? 'fuerte' : 'muy fuerte';
+  return `Correlación ${f} ${r >= 0 ? 'positiva' : 'negativa'}`;
+}
+function pintarCorrelacion(ven) {
+  const vx = VARS.find(v => v.id === corrX), vy = VARS.find(v => v.id === corrY);
+  const p = pearson(ven, vx.f, vy.f);
+
+  // ---- resumen ----
+  if (p.r == null) {
+    $('rVal').textContent = '--';
+    $('rTxt').textContent = p.n < 3 ? 'Faltan datos en esta ventana' : 'Una de las variables no cambia: no hay correlación que medir';
+    $('rDet').textContent = `${p.n.toLocaleString(ES)} pares de datos`;
+  } else {
+    $('rVal').textContent = (p.r >= 0 ? '+' : '') + fmt(p.r, 3);
+    $('rVal').style.color = `var(${p.r >= 0 ? '--pos' : '--neg'})`;
+    $('rTxt').textContent = fuerza(p.r);
+    $('rDet').textContent = `r² = ${fmt(p.r * p.r, 3)} · recta: ${vy.nombre} = ${fmt(p.b, 3)} ${p.m >= 0 ? '+' : '−'} ${fmt(Math.abs(p.m), 5)} × ${vx.nombre} · ${p.n.toLocaleString(ES)} pares`;
+  }
+  if (p.r == null) $('rVal').style.color = '';
+
+  // ---- dispersion ----
+  const paso = Math.max(1, Math.floor(p.n / 1500));
+  const puntos = [];
+  for (let i = 0; i < p.n; i += paso) puntos.push({ x: p.xs[i], y: p.ys[i] });
+  const recta = [];
+  if (p.r != null) {
+    const x0 = Math.min(...p.xs), x1 = Math.max(...p.xs);
+    recta.push({ x: x0, y: p.b + p.m * x0 }, { x: x1, y: p.b + p.m * x1 });
+  }
+  const cp = css(vy.color);
+  if (!grafCorr) {
+    grafCorr = new Chart($('gCorr'), {
+      type: 'scatter',
+      data: { datasets: [
+        { data: [], pointRadius: 3, pointHoverRadius: 5, borderWidth: 0 },
+        { type: 'line', data: [], borderWidth: 2, borderDash: [6, 4], pointRadius: 0, fill: false },
+      ]},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false },
+          tooltip: { displayColors: false, padding: 10, borderWidth: 1, filter: it => it.datasetIndex === 0,
+            callbacks: { label: c => [`${grafCorr._nx}: ${fmt(c.parsed.x, grafCorr._dx)} ${grafCorr._ux}`, `${grafCorr._ny}: ${fmt(c.parsed.y, grafCorr._dy)} ${grafCorr._uy}`] } } },
+        scales: { x: { type: 'linear', title: { display: true } }, y: { title: { display: true }, grace: '5%' } },
+      },
+    });
+  }
+  Object.assign(grafCorr, { _nx: vx.nombre, _ux: vx.unidad, _dx: vx.dec, _ny: vy.nombre, _uy: vy.unidad, _dy: vy.dec });
+  const ds = grafCorr.data.datasets;
+  ds[0].data = puntos; ds[0].backgroundColor = cp + '99';
+  ds[1].data = recta; ds[1].borderColor = css('--text');
+  const o = grafCorr.options, mu = css('--muted');
+  o.scales.x.title.text = `${vx.nombre} (${vx.unidad})`; o.scales.y.title.text = `${vy.nombre} (${vy.unidad})`;
+  o.scales.x.title.color = o.scales.y.title.color = mu;
+  o.scales.x.ticks = { color: mu, maxTicksLimit: 7 }; o.scales.y.ticks = { color: mu, maxTicksLimit: 6 };
+  o.scales.x.grid = o.scales.y.grid = { color: css('--grid') };
+  o.scales.x.border = o.scales.y.border = { color: css('--border') };
+  o.plugins.tooltip.backgroundColor = css('--card'); o.plugins.tooltip.borderColor = css('--border');
+  o.plugins.tooltip.titleColor = mu; o.plugins.tooltip.bodyColor = css('--text');
+  grafCorr.update('none');
+
+  // ---- matriz de correlacion ----
+  const corto = { temp: 'Temp.', hum: 'Hum.', lux: 'Luz', volt: 'Volt.', corr: 'Corr.', pot: 'Pot.' };
+  let h = `<thead><tr><th></th>${VARS.map(v => `<th>${corto[v.id]}</th>`).join('')}</tr></thead><tbody>`;
+  VARS.forEach(fy => {
+    h += `<tr><th>${corto[fy.id]}</th>`;
+    VARS.forEach(fx => {
+      if (fx.id === fy.id) { h += `<td class="diag">1</td>`; return; }
+      const r = pearson(ven, fx.f, fy.f).r;
+      const sel = (fx.id === corrX && fy.id === corrY) ? ' sel' : '';
+      const fondo = r == null ? 'var(--card-2)' : `color-mix(in srgb, var(${r >= 0 ? '--pos' : '--neg'}) ${Math.round(Math.abs(r) * 80)}%, var(--card-2))`;
+      const t = r == null ? '--' : fmt(r, 2);
+      h += `<td class="num${sel}" style="background:${fondo}" data-x="${fx.id}" data-y="${fy.id}" title="${fy.nombre} vs ${fx.nombre}: r = ${t}">${t}</td>`;
+    });
+    h += '</tr>';
+  });
+  $('tMatriz').innerHTML = h + '</tbody>';
+  $('tMatriz').querySelectorAll('td[data-x]').forEach(td => td.addEventListener('click', () => {
+    corrX = td.dataset.x; corrY = td.dataset.y; $('selX').value = corrX; $('selY').value = corrY; pintarCorrelacion(enVentana());
+  }));
 }
 
 function sparkline(cv, lista, f, color) {
