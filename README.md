@@ -6,4 +6,4 @@ Panel web en tiempo real del **SMSB · Secador Solar de Briquetas** (Microcontro
 - ESP32: recibe la trama del UNO por UART y la publica por **MQTT** en ThingSpeak.
 - Este panel lee el canal público de ThingSpeak **3603880** y se actualiza cada 15 s.
 
-Ver en línea: https://camilo2000r-dev.github.io/smsb/
+Ver en línea: https://smsb-uptc.github.io/
