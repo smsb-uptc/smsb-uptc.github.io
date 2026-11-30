@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
 /* Panel de instrumentacion: cabecera azul noche como la GUI de escritorio,
    tarjetas por variable con su color de serie, historico y tabla de reporte. */
@@ -102,6 +104,8 @@ main.wrap { padding-block: 18px 40px; display: grid; gap: 18px; }
 .chip:focus-visible, .btn:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; }
 .btn:hover { border-color: var(--accent); }
+.btn.primario { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .6; cursor: progress; }
 .empuje { margin-left: auto; }
 
 /* ---------- tarjetas por variable ---------- */
@@ -328,7 +332,10 @@ footer a { color: var(--muted); }
     <div class="barra" style="margin-bottom:10px">
       <h2>Resumen estadístico</h2>
       <span class="sub" id="resVentana">--</span>
-      <button class="btn empuje" id="btnCsv" type="button">Descargar CSV</button>
+      <div class="chips empuje">
+        <button class="btn" id="btnCsv" type="button">Descargar CSV</button>
+        <button class="btn primario" id="btnPdf" type="button">Descargar reporte PDF</button>
+      </div>
     </div>
     <div class="tabla-wrap"><table id="tResumen"></table></div>
   </section>
@@ -444,6 +451,7 @@ function construir() {
   });
 
   $('btnCsv').addEventListener('click', descargarCsv);
+  $('btnPdf').addEventListener('click', generarPdf);
   $('eCanal').textContent = CANAL;
   $('linkTs').href = `https://thingspeak.mathworks.com/channels/${CANAL}`;
 }
@@ -869,6 +877,188 @@ function descargarCsv() {
   a.download = `SMSB_${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ============================ REPORTE PDF ============================
+// Colores fijos (tema claro) para que el PDF se imprima bien
+const PDF_COL = { temp: '#dc2626', hum: '#0284c7', lux: '#ca8a04', volt: '#db2777', corr: '#0d9488', pot: '#7c3aed', ene: '#ea580c' };
+const pdfTxt = s => String(s).replace(/−/g, '-').replace(/—|–/g, '-');   // caracteres que Helvetica no tiene
+
+function graficaPng(config, w = 900, h = 380) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.appendChild(cv);
+  config.options = Object.assign({ responsive: false, animation: false, devicePixelRatio: 2 }, config.options || {});
+  config.plugins = [{ id: 'fondo', beforeDraw: c => { const x = c.ctx; x.save(); x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.restore(); } }];
+  const ch = new Chart(cv, config);
+  const png = cv.toDataURL('image/jpeg', 0.9);           // JPEG: el PDF queda liviano
+  ch.destroy(); cv.remove();
+  return png;
+}
+function ejesClaros(tx, ty) {
+  const t = { color: '#475569', font: { size: 19 } }, g = { color: '#e5e7eb' };
+  return {
+    x: { ticks: { ...t, maxTicksLimit: 7, maxRotation: 0 }, grid: { display: false }, title: tx ? { display: true, text: tx, color: '#475569' } : undefined },
+    y: { ticks: { ...t, maxTicksLimit: 6 }, grid: g, grace: '5%', title: ty ? { display: true, text: ty, color: '#475569' } : undefined },
+  };
+}
+
+async function generarPdf() {
+  if (!window.jspdf || !datos.length) { $('aviso').textContent = 'El reporte aún no está listo: espera a que carguen los datos.'; $('aviso').style.display = 'block'; return; }
+  const btn = $('btnPdf'); btn.disabled = true; btn.textContent = 'Generando…';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const W = 210, M = 14;
+    const ven = enVentana();
+    const ult = datos[datos.length - 1];
+    const txtVen = ventanaH ? `Últimas ${ventanaH} h` : 'Todo el registro';
+    const ahora = new Date();
+
+    // ---- cabecera ----
+    doc.setFillColor(15, 23, 42); doc.rect(0, 0, W, 30, 'F');
+    doc.setFillColor(30, 64, 110); doc.rect(0, 28, W, 2, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+    doc.text('SMSB · Secador Solar de Briquetas', M, 13);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(203, 213, 225);
+    doc.text('Reporte de monitoreo · Arduino UNO + ESP32 · MQTT -> ThingSpeak', M, 20);
+    doc.text(`Generado: ${fechaHora(ahora)}`, W - M, 13, { align: 'right' });
+    doc.text(`Canal ThingSpeak ${CANAL}`, W - M, 20, { align: 'right' });
+
+    // ---- informacion del registro ----
+    let y = 40;
+    doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text('Información del registro', M, y);
+    const ev = ven.filter(d => d.v.field7 != null);
+    let cons = 0; for (let i = 1; i < ev.length; i++) { const d = ev[i].v.field7 - ev[i - 1].v.field7; if (d > 0) cons += d; }
+    const ep = estad(ven, 'field6');
+    const st = (ult.status || '').split('-');
+    doc.autoTable({
+      startY: y + 3, theme: 'plain', margin: { left: M, right: M },
+      styles: { fontSize: 9.5, cellPadding: 1.6, textColor: [15, 23, 42] },
+      columnStyles: { 0: { textColor: [100, 116, 139] }, 2: { textColor: [100, 116, 139] } },
+      body: [
+        ['Ventana del reporte', txtVen, 'Registros en la ventana', ven.length.toLocaleString(ES)],
+        ['Desde', ven.length ? fechaHora(ven[0].t) : '--', 'Hasta', ven.length ? fechaHora(ven[ven.length - 1].t) : '--'],
+        ['Último dato (RTC)', `${st[0] || '--'} ${st[1] || ''}`, 'Muestra del Arduino', ult.v.field8 != null ? ult.v.field8.toLocaleString(ES) : '--'],
+        ['Energía acumulada', `${fmt(ult.v.field7, 4)} Wh`, 'Energía en la ventana', `${fmt(cons, 4)} Wh`],
+        ['Potencia promedio', ep.prom != null ? `${fmt(ep.prom, 2)} W` : '--', 'Entradas en ThingSpeak', ult.id.toLocaleString(ES)],
+      ],
+    });
+
+    // ---- resumen estadistico ----
+    y = doc.lastAutoTable.finalY + 8;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Resumen estadístico', M, y);
+    doc.autoTable({
+      startY: y + 3, margin: { left: M, right: M }, theme: 'striped',
+      headStyles: { fillColor: [30, 64, 110], fontSize: 8.5, halign: 'right' },
+      styles: { fontSize: 9, cellPadding: 1.8, halign: 'right' },
+      columnStyles: { 0: { halign: 'left', fontStyle: 'bold' }, 1: { halign: 'left' } },
+      head: [['Variable', 'Unidad', 'Último', 'Mínimo', 'Hora mín.', 'Máximo', 'Hora máx.', 'Promedio', 'Rango']],
+      body: VARS.map(v => {
+        const e = estad(ven, v.f);
+        return [v.nombre, v.unidad, fmt(ult.v[v.f], v.dec), e.min ? fmt(e.min.x, v.dec) : '--', e.min ? hhmm(e.min.t) : '--',
+          e.max ? fmt(e.max.x, v.dec) : '--', e.max ? hhmm(e.max.t) : '--', fmt(e.prom, v.dec), fmt(e.rango, v.dec)];
+      }),
+      didParseCell: c => { if (c.section === 'body' && c.column.index === 0) { const id = VARS[c.row.index].id; c.cell.styles.textColor = PDF_COL[id]; } },
+    });
+
+    // ---- correlacion ----
+    y = doc.lastAutoTable.finalY + 8;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Matriz de correlación (Pearson r)', M, y);
+    const corto = { temp: 'Temp.', hum: 'Hum.', lux: 'Luz', volt: 'Volt.', corr: 'Corr.', pot: 'Pot.' };
+    const mat = VARS.map(a => VARS.map(b => a.id === b.id ? 1 : pearson(ven, b.f, a.f).r));
+    doc.autoTable({
+      startY: y + 3, margin: { left: M, right: W / 2 + 4 }, theme: 'grid',
+      headStyles: { fillColor: [255, 255, 255], textColor: [71, 85, 105], fontSize: 8, halign: 'center', lineColor: [226, 232, 240] },
+      styles: { fontSize: 8.5, halign: 'center', cellPadding: 1.6, lineColor: [226, 232, 240] },
+      columnStyles: { 0: { fontStyle: 'bold', halign: 'right', textColor: [71, 85, 105] } },
+      head: [['', ...VARS.map(v => corto[v.id])]],
+      body: VARS.map((a, i) => [corto[a.id], ...mat[i].map(r => r == null ? '--' : pdfTxt(fmt(r, 2)))]),
+      didParseCell: c => {
+        if (c.section !== 'body' || c.column.index === 0) return;
+        const r = mat[c.row.index][c.column.index - 1];
+        if (r == null || c.row.index === c.column.index - 1) { c.cell.styles.fillColor = [241, 245, 249]; return; }
+        const k = Math.abs(r), base = r >= 0 ? [59, 130, 246] : [249, 115, 22];
+        c.cell.styles.fillColor = base.map(x => Math.round(255 - (255 - x) * k * 0.75));
+        c.cell.styles.textColor = k > 0.6 ? [255, 255, 255] : [15, 23, 42];
+      },
+    });
+    const finMat = doc.lastAutoTable.finalY;
+
+    // pares destacados a la derecha de la matriz
+    const pares = [];
+    for (let i = 0; i < VARS.length; i++) for (let j = i + 1; j < VARS.length; j++) if (mat[i][j] != null) pares.push([VARS[i], VARS[j], mat[i][j]]);
+    pares.sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+    doc.autoTable({
+      startY: y + 3, margin: { left: W / 2 + 2, right: M }, theme: 'striped',
+      headStyles: { fillColor: [30, 64, 110], fontSize: 8.5 },
+      styles: { fontSize: 8.5, cellPadding: 1.6 },
+      columnStyles: { 1: { halign: 'right' } },
+      head: [['Pares más relacionados', 'r', 'Interpretación']],
+      body: pares.slice(0, 5).map(([a, b, r]) => [`${a.nombre} - ${b.nombre}`, pdfTxt((r >= 0 ? '+' : '') + fmt(r, 2)), fuerza(r).replace('Correlación ', '')]),
+    });
+    y = Math.max(finMat, doc.lastAutoTable.finalY) + 8;
+
+    // ---- graficas ----
+    const paso = Math.max(1, Math.floor(ven.length / 600));
+    const pts = ven.filter((d, i) => i % paso === 0 || i === ven.length - 1);
+    const dias = ven.length && (ven[ven.length - 1].t - ven[0].t) > 20 * 3600e3;
+    const etq = pts.map(d => dias ? fechaHora(d.t) : hhmm(d.t));
+    const gw = (W - 2 * M - 6) / 2, gh = gw * 380 / 900;
+    const titulo = (t, x, yy) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42); doc.text(t, x, yy); };
+    const nueva = () => { doc.addPage(); return 18; };
+
+    if (y + 10 + gh > 285) y = nueva();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Registro histórico', M, y); y += 5;
+    VARS.forEach((v, i) => {
+      const col = i % 2, x = M + col * (gw + 6);
+      if (col === 0 && y + gh + 7 > 285) y = nueva();
+      const e = estad(ven, v.f);
+      const png = graficaPng({ type: 'line', data: { labels: etq, datasets: [
+        { data: pts.map(d => d.v[v.f]), borderColor: PDF_COL[v.id], backgroundColor: PDF_COL[v.id] + '22', borderWidth: 2.2, pointRadius: 0, tension: .25, fill: 'start', spanGaps: true },
+        { data: e.prom != null ? pts.map(() => e.prom) : [], borderColor: '#64748b', borderWidth: 1.2, borderDash: [6, 5], pointRadius: 0 },
+      ]}, options: { plugins: { legend: { display: false } }, scales: ejesClaros() } });
+      titulo(`${v.nombre} (${v.unidad})  ·  prom. ${fmt(e.prom, v.dec)}  ·  mín. ${e.min ? fmt(e.min.x, v.dec) : '--'}  ·  máx. ${e.max ? fmt(e.max.x, v.dec) : '--'}`, x, y + 3);
+      doc.addImage(png, 'JPEG', x, y + 5, gw, gh);
+      if (col === 1 || i === VARS.length - 1) y += gh + 10;
+    });
+
+    // dispersion de la correlacion elegida
+    const vx = VARS.find(v => v.id === corrX), vy = VARS.find(v => v.id === corrY);
+    const p = pearson(ven, vx.f, vy.f);
+    const sh = (W - 2 * M) * 420 / 1100;
+    if (y + sh + 12 > 285) y = nueva();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+    doc.text(`Correlación: ${vy.nombre} vs ${vx.nombre}`, M, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(71, 85, 105);
+    doc.text(pdfTxt(p.r == null ? 'Sin datos suficientes o sin variación.' :
+      `r = ${(p.r >= 0 ? '+' : '') + fmt(p.r, 3)} (${fuerza(p.r).toLowerCase()}) · r² = ${fmt(p.r * p.r, 3)} · ${vy.nombre} = ${fmt(p.b, 3)} ${p.m >= 0 ? '+' : '-'} ${fmt(Math.abs(p.m), 5)} × ${vx.nombre} · ${p.n} pares`), M, y + 5);
+    const sp = Math.max(1, Math.floor(p.n / 1200)), nube = [];
+    for (let i = 0; i < p.n; i += sp) nube.push({ x: p.xs[i], y: p.ys[i] });
+    const recta = p.r == null ? [] : (() => { const a = Math.min(...p.xs), b = Math.max(...p.xs); return [{ x: a, y: p.b + p.m * a }, { x: b, y: p.b + p.m * b }]; })();
+    const png = graficaPng({ type: 'scatter', data: { datasets: [
+      { data: nube, backgroundColor: PDF_COL[vy.id] + '99', pointRadius: 3, borderWidth: 0 },
+      { type: 'line', data: recta, borderColor: '#0f172a', borderWidth: 2, borderDash: [7, 5], pointRadius: 0 },
+    ]}, options: { plugins: { legend: { display: false } }, scales: { ...ejesClaros(`${vx.nombre} (${vx.unidad})`, `${vy.nombre} (${vy.unidad})`), x: { ...ejesClaros().x, type: 'linear', title: { display: true, text: `${vx.nombre} (${vx.unidad})`, color: '#475569' } } } } }, 1100, 420);
+    doc.addImage(png, 'JPEG', M, y + 8, W - 2 * M, sh);
+
+    // ---- pie de pagina ----
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text('Proyecto SMSB · UPTC · Microcontroladores · smsb-uptc.github.io', M, 291);
+      doc.text(`Página ${i} de ${n}`, W - M, 291, { align: 'right' });
+    }
+    doc.save(`Reporte_SMSB_${ahora.toISOString().slice(0, 10)}.pdf`);
+  } catch (e) {
+    $('aviso').textContent = 'No se pudo generar el PDF: ' + e.message;
+    $('aviso').style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Descargar reporte PDF';
+  }
 }
 
 // ============================ ARRANQUE ============================
