@@ -574,7 +574,7 @@ function pintar() {
     $('iFecha').textContent = st[0] || ult.t.toLocaleDateString(ES);
     $('iHora').textContent  = st[1] || ult.t.toLocaleTimeString(ES, { hour12: false });
     $('iMuestra').textContent = ult.v.field8 != null ? ult.v.field8.toLocaleString(ES) : '--';
-    $('iEntradas').textContent = ult.id.toLocaleString(ES);
+    $('iEntradas').textContent = datos.length.toLocaleString(ES);
     $('iInicio').textContent = fechaHora(datos[0].t);
     $('iDuracion').textContent = duracion(ult.t - datos[0].t);
     const ult20 = datos.slice(-21), difs = [];
@@ -949,7 +949,7 @@ async function generarPdf() {
         ['Desde', ven.length ? fechaHora(ven[0].t) : '--', 'Hasta', ven.length ? fechaHora(ven[ven.length - 1].t) : '--'],
         ['Último dato (RTC)', `${st[0] || '--'} ${st[1] || ''}`, 'Muestra del Arduino', ult.v.field8 != null ? ult.v.field8.toLocaleString(ES) : '--'],
         ['Energía acumulada', `${fmt(ult.v.field7, 4)} Wh`, 'Energía en la ventana', `${fmt(cons, 4)} Wh`],
-        ['Potencia promedio', ep.prom != null ? `${fmt(ep.prom, 2)} W` : '--', 'Entradas en ThingSpeak', ult.id.toLocaleString(ES)],
+        ['Potencia promedio', ep.prom != null ? `${fmt(ep.prom, 2)} W` : '--', 'Entradas en ThingSpeak', datos.length.toLocaleString(ES)],
       ],
     });
 
