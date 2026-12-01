@@ -470,7 +470,57 @@ async function pedir(n) {
 function convertir(f) {
   const v = {};
   for (let i = 1; i <= 8; i++) { const x = parseFloat(f['field' + i]); v['field' + i] = isFinite(x) ? x : null; }
-  return { t: new Date(f.created_at), id: f.entry_id, v, status: f.status || '' };
+  return { t: new Date(f.created_at), id: f.entry_id, v, raw: { ...v }, status: f.status || '' };
+}
+
+// ===================== FILTRO DE COHERENCIA (igual que en el ESP32) =====================
+// Cada dato se compara con la mediana de los últimos 10 datos válidos de su variable:
+// fuera del rango físico del sensor o salto aislado -> se descarta (no entra en gráficas,
+// estadísticas, CSV ni PDF). Si el salto se repite 3 veces seguidas con valores parecidos
+// es un cambio real y se conserva. La luz solo se filtra por rango (con nubes cambia de verdad).
+// El dato original sigue en ThingSpeak (d.raw); aquí solo se oculta.
+const FILTRO = { N: 10, MIN_REF: 5, CONFIRMA: 3, cfg: {
+  field1: { min: -10, max: 80,     tol: 3 },        // Temperatura (°C)
+  field2: { min: 1,   max: 100,    tol: 10 },       // Humedad (%)
+  field3: { min: 0,   max: 120000, tol: Infinity }, // Luminosidad (lx): solo rango
+  field4: { min: 0,   max: 30,     tol: 0.5 },      // Voltaje (V)
+  field5: { min: -1,  max: 5,      tol: 0.1 },      // Corriente (A)
+  field6: { min: 0,   max: 50,     tol: 0.5 },      // Potencia (W)
+} };
+let descartados = [];   // [{t, f, x}] datos ocultados por el filtro
+
+function mediana(a) {
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function filtrarDatos() {
+  descartados = [];
+  for (const v of VARS) {
+    const f = v.f, c = FILTRO.cfg[f];
+    let ref = [], cand = [];                      // cand: índices con salto pendiente de confirmar
+    const descartar = i => { datos[i].v[f] = null; descartados.push({ t: datos[i].t, f, x: datos[i].raw[f] }); };
+    for (let i = 0; i < datos.length; i++) {
+      const x = datos[i].raw[f];
+      datos[i].v[f] = x;
+      if (x == null) continue;
+      if (x < c.min || x > c.max) { cand.forEach(descartar); cand = []; descartar(i); continue; }
+      if (ref.length < FILTRO.MIN_REF) { ref.push(x); continue; }
+      if (Math.abs(x - mediana(ref)) <= c.tol) {
+        cand.forEach(descartar); cand = [];
+        ref.push(x); if (ref.length > FILTRO.N) ref.shift();
+        continue;
+      }
+      if (cand.length && Math.abs(x - datos[cand[cand.length - 1]].raw[f]) > c.tol) { cand.forEach(descartar); cand = []; }
+      cand.push(i);
+      if (cand.length >= FILTRO.CONFIRMA) { ref = cand.map(k => datos[k].raw[f]); cand = []; }   // cambio real: se conserva
+    }
+    cand.forEach(descartar);                      // saltos al final aún sin confirmar
+  }
+}
+function descartadosEn(ven) {
+  if (!ven.length) return [];
+  const desde = ven[0].t;
+  return descartados.filter(d => d.t >= desde);
 }
 async function cargarTodo() {
   const j = await pedir(MAX_RES);
@@ -491,6 +541,7 @@ async function actualizar() {
         if (atrasado) datos.sort((a, b) => a.t - b.t);
       }
     }
+    filtrarDatos();
     errorCont = 0;
     $('aviso').style.display = 'none';
     pintar();
@@ -525,7 +576,9 @@ function pintar() {
   const ult = datos[datos.length - 1];
   const txtVen = ventanaH ? `las últimas ${ventanaH} h` : 'todo el registro';
   $('ventanaTxt').textContent = `Estadísticas de ${txtVen}`;
-  $('resVentana').textContent = `${ven.length.toLocaleString(ES)} registros de ${txtVen}`;
+  const nDesc = descartadosEn(ven).length;
+  $('resVentana').textContent = `${ven.length.toLocaleString(ES)} registros de ${txtVen}` +
+    (nDesc ? ` · ${nDesc.toLocaleString(ES)} ${nDesc === 1 ? 'valor descartado' : 'valores descartados'} por el filtro de coherencia` : '');
   $('eN').textContent = ven.length.toLocaleString(ES);
 
   // ---- tarjetas ----
@@ -830,6 +883,8 @@ function pintarHistorico() {
     ['Promedio', `${fmt(e.prom, v.dec)} ${v.unidad} (línea punteada)`],
     ['Puntos', e.n.toLocaleString(ES)],
   ] : [['Sin datos en esta ventana', '']];
+  const desc = descartadosEn(ven).filter(d => d.f === v.f);
+  if (desc.length) items.push(['Descartados por el filtro', desc.slice(-3).map(d => `${fmt(d.x, v.dec)} ${v.unidad} (${hhmm(d.t)})`).join(', ') + (desc.length > 3 ? ` y ${desc.length - 3} más` : '')]);
   items.forEach(([k, x]) => { const s = document.createElement('span'); s.append(k + (x ? ': ' : '')); const b = document.createElement('b'); b.textContent = x; s.append(b); res.append(s); });
 }
 
