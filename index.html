@@ -177,6 +177,45 @@ details .tabla-wrap { margin-top: 12px; }
 .g-esc   { fill: var(--faint); font: 11px var(--f-body); }
 @media (prefers-reduced-motion: reduce) { .g-val { transition: none; } }
 
+/* ---------- indice de calidad de secado ---------- */
+.isc-cuerpo { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 18px; margin-top: 12px; align-items: center; }
+.isc-reloj { background: var(--card-2); border-radius: 14px; padding: 12px 10px 14px; text-align: center; }
+.isc-reloj svg { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; }
+.isc-banda { fill: none; stroke-width: 16; }
+.isc-tick { stroke: var(--faint); stroke-width: 1.5; }
+.isc-tick.may { stroke: var(--muted); stroke-width: 2.5; }
+.isc-esc { fill: var(--muted); font: 600 12px var(--f-body); }
+.isc-aguja { transform-box: view-box; transform-origin: 130px 122px; transition: transform .8s cubic-bezier(.3,1.4,.5,1); }
+.isc-aguja line { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.isc-aguja circle { fill: var(--text); }
+.isc-num { fill: var(--text); font: 700 38px var(--f-display); }
+.isc-est { font: 700 17px var(--f-display); margin-top: -4px; }
+.isc-desde { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.isc-info { display: grid; gap: 14px; min-width: 0; }
+.isc-fila { display: grid; grid-template-columns: 150px minmax(0, 1fr) 132px; gap: 10px; align-items: center; font-size: 13.5px; margin-bottom: 8px; }
+.isc-fila .n { font-weight: 600; white-space: nowrap; }
+.isc-fila .b { height: 10px; border-radius: 5px; background: var(--grid); overflow: hidden; }
+.isc-fila .b i { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--serie); transition: width .6s ease; }
+.isc-fila .x { text-align: right; color: var(--muted); font-size: 12.5px; }
+.isc-fila .x b { color: var(--text); }
+.isc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.isc-stats > div { background: var(--card-2); border-radius: 10px; padding: 10px 12px; }
+.isc-stats .k { font-size: 12px; color: var(--muted); }
+.isc-stats .v { font: 700 20px var(--f-display); margin-top: 2px; }
+.isc-stats .t { font-size: 12px; color: var(--muted); }
+.isc-leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.isc-leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.isc-como { font-size: 12.5px; color: var(--muted); }
+.isc-como summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.isc-como p { margin: 8px 0 0; }
+@media (max-width: 760px) {
+  .isc-cuerpo { grid-template-columns: 1fr; }
+  .isc-fila { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .isc-fila .b { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 460px) { .isc-stats { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .isc-aguja, .isc-fila .b i { transition: none; } }
+
 /* ---------- correlacion ---------- */
 .corr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; margin-top: 12px; }
 .corr .lienzo { position: relative; height: 330px; }
@@ -260,6 +299,39 @@ footer a { color: var(--muted); }
   </div>
 
   <section class="vars" id="vars"></section>
+
+  <section class="panel">
+    <div class="barra">
+      <h2>Índice de calidad de secado</h2>
+      <span class="sub">De 1 a 100 · más temperatura, más luz y menos humedad = mejor secado · se actualiza con cada dato</span>
+    </div>
+    <div class="isc-cuerpo">
+      <div class="isc-reloj">
+        <svg id="iscSvg" viewBox="0 0 260 200" role="img" aria-label="Índice de calidad de secado"></svg>
+        <div class="isc-est" id="iscEst">--</div>
+        <div class="isc-desde" id="iscDesde">&nbsp;</div>
+      </div>
+      <div class="isc-info">
+        <div id="iscFilas"></div>
+        <div class="isc-stats">
+          <div><div class="k">Promedio de la ventana</div><div class="v num" id="iscProm">--</div><div class="t" id="iscPromT">&nbsp;</div></div>
+          <div><div class="k">Mejor momento</div><div class="v num" id="iscMejor">--</div><div class="t" id="iscMejorT">&nbsp;</div></div>
+          <div><div class="k">Tiempo bueno u óptimo</div><div class="v num" id="iscBueno">--</div><div class="t" id="iscBuenoT">&nbsp;</div></div>
+        </div>
+        <div class="isc-leyenda">
+          <span style="--c:var(--bad)">1–25 Malo</span>
+          <span style="--c:var(--c-ene)">26–50 Regular</span>
+          <span style="--c:var(--warn)">51–75 Bueno</span>
+          <span style="--c:var(--ok)">76–100 Óptimo</span>
+        </div>
+        <details class="isc-como">
+          <summary>¿Cómo se calcula?</summary>
+          <p>Cada variable se convierte en un puntaje de 0 a 1: temperatura de 15 °C (0) a 45 °C o más (1); humedad de 85 % o más (0) a 25 % o menos (1); luminosidad de 0 lx (0) a 30 000 lx o más (1).</p>
+          <p>Índice = 1 + 99 × (0,40 × temperatura + 0,35 × humedad + 0,25 × luminosidad). La temperatura y la humedad pesan más porque determinan cuánta agua puede absorber el aire; la luz es la fuente de calor del secador solar.</p>
+        </details>
+      </div>
+    </div>
+  </section>
 
   <section class="panel">
     <div class="barra">
@@ -429,7 +501,7 @@ function construir() {
   });
 
   const sel = $('selVar');
-  VARS.concat([{ id:'ene', nombre:'Energía', color:'--c-ene' }]).forEach(v => {
+  VARS.concat([{ id:'ene', nombre:'Energía', color:'--c-ene' }, { id:'isc', nombre:'Índice de secado', color:'--ok' }]).forEach(v => {
     const b = document.createElement('button');
     b.className = 'chip'; b.dataset.v = v.id;
     b.setAttribute('aria-pressed', v.id === varHist ? 'true' : 'false');
@@ -443,6 +515,7 @@ function construir() {
   }));
 
   construirGauges();
+  construirIndice();
   ['selX', 'selY'].forEach((s, k) => {
     const el = $(s);
     VARS.forEach(v => { const o = document.createElement('option'); o.value = v.id; o.textContent = `${v.nombre} (${v.unidad})`; el.appendChild(o); });
@@ -572,6 +645,7 @@ function ultimoValido(f) { for (let i = datos.length - 1; i >= 0; i--) if (datos
 
 // ============================ PINTAR ============================
 function pintar() {
+  for (const d of datos) d.v.isc = indiceSecado(d.v);   // indice de secado de cada registro (ya filtrado)
   const ven = enVentana();
   const ult = datos[datos.length - 1];
   const txtVen = ventanaH ? `las últimas ${ventanaH} h` : 'todo el registro';
@@ -643,6 +717,7 @@ function pintar() {
   $('eUltimo').textContent = ult ? fechaHora(ult.t) : '--';
   revisarEstado();
   pintarGauges(ven);
+  pintarIndice(ven);
   pintarHistorico();
   pintarCorrelacion(ven);
   pintarTablas(ven);
@@ -701,6 +776,96 @@ function pintarGauges(ven) {
     else mn.style.display = mx.style.display = 'none';
     $('grng_' + v.id).textContent = e.min ? `mín ${fmt(e.min.x, v.dec)} · máx ${fmt(e.max.x, v.dec)}` : ' ';
   });
+}
+
+// ===================== INDICE DE CALIDAD DE SECADO (1-100) =====================
+// Mas temperatura, mas luz y menos humedad = mejor secado de las briquetas.
+const ISC = {
+  vars: [
+    { id:'temp', f:'field1', nombre:'Temperatura', unidad:'°C', dec:1, peso:0.40, malo:15, bueno:45 },
+    { id:'hum',  f:'field2', nombre:'Humedad',     unidad:'%',  dec:1, peso:0.35, malo:85, bueno:25 },
+    { id:'lux',  f:'field3', nombre:'Luminosidad', unidad:'lx', dec:0, peso:0.25, malo:0,  bueno:30000 },
+  ],
+  niveles: [ [25, 'Malo', '--bad'], [50, 'Regular', '--c-ene'], [75, 'Bueno', '--warn'], [100, 'Óptimo', '--ok'] ],
+  cx: 130, cy: 122, r: 96,
+};
+const puntaje = (x, p) => Math.min(1, Math.max(0, (x - p.malo) / (p.bueno - p.malo)));
+function indiceSecado(v) {
+  let s = 0;
+  for (const p of ISC.vars) { const x = v[p.f]; if (x == null) return null; s += p.peso * puntaje(x, p); }
+  return Math.round(1 + 99 * s);
+}
+const nivelIsc = i => ISC.niveles.find(n => i <= n[0]);
+function puntoIsc(v, r) {                               // v en 0..100 -> punto sobre el arco de 240 grados
+  const a = (150 + 2.4 * v) * Math.PI / 180;
+  return [ISC.cx + r * Math.cos(a), ISC.cy + r * Math.sin(a)];
+}
+function construirIndice() {
+  const { cx, cy, r } = ISC;
+  let s = '';
+  let ini = 0;
+  ISC.niveles.forEach(([fin, , color]) => {             // bandas de color
+    const [x0, y0] = puntoIsc(ini, r), [x1, y1] = puntoIsc(fin, r);
+    s += `<path class="isc-banda" d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" style="stroke:var(${color})"/>`;
+    ini = fin;
+  });
+  for (let v = 0; v <= 100; v += 5) {                   // marcas y numeros
+    const may = v % 10 === 0;
+    const [a, b] = puntoIsc(v, r - 12), [c, d] = puntoIsc(v, r - (may ? 24 : 18));
+    s += `<line class="isc-tick${may ? ' may' : ''}" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`;
+    if (may) { const [tx, ty] = puntoIsc(v, r - 36); s += `<text class="isc-esc" x="${tx}" y="${ty + 4}" text-anchor="middle">${v}</text>`; }
+  }
+  s += `<g class="isc-aguja" id="iscAguja" style="transform:rotate(150deg)"><line x1="${cx - 12}" y1="${cy}" x2="${cx + r - 22}" y2="${cy}"/><circle cx="${cx}" cy="${cy}" r="8"/></g>`;
+  s += `<text class="isc-num num" id="iscNum" x="${cx}" y="${cy + 58}" text-anchor="middle">--</text>`;
+  $('iscSvg').innerHTML = s;
+  $('iscFilas').innerHTML = ISC.vars.map(p => `
+    <div class="isc-fila" style="--serie:var(${VARS.find(v => v.id === p.id).color})">
+      <span class="n">${p.nombre} <span class="x">(${Math.round(p.peso * 100)} %)</span></span>
+      <span class="b" role="img" aria-label="Aporte de ${p.nombre}"><i id="iscB_${p.id}"></i></span>
+      <span class="x" id="iscX_${p.id}">--</span>
+    </div>`).join('');
+}
+function pintarIndice(ven) {
+  const ult = datos[datos.length - 1];
+  const i = ult ? ult.v.isc : null;
+  const est = $('iscEst');
+  if (i == null) {
+    $('iscNum').textContent = '--'; est.textContent = ult ? 'Falta un dato de los sensores' : 'Sin datos';
+    est.style.color = 'var(--muted)'; $('iscAguja').style.transform = 'rotate(150deg)';
+  } else {
+    const [, nom, color] = nivelIsc(i);
+    $('iscNum').textContent = i;
+    est.textContent = `${nom} para el secado`; est.style.color = `var(${color})`;
+    $('iscAguja').style.transform = `rotate(${150 + 2.4 * i}deg)`;
+    $('iscSvg').setAttribute('aria-label', `Índice de calidad de secado: ${i} de 100, ${nom}`);
+  }
+  // Cuanto tiempo lleva en el nivel actual
+  let desde = '';
+  if (i != null) {
+    const nv = nivelIsc(i)[1];
+    let k = datos.length - 1;
+    while (k > 0 && datos[k - 1].v.isc != null && nivelIsc(datos[k - 1].v.isc)[1] === nv) k--;
+    desde = `En «${nv}» desde las ${hhmm(datos[k].t)}`;
+  }
+  $('iscDesde').textContent = desde || ' ';
+  ISC.vars.forEach(p => {
+    const x = ult ? ult.v[p.f] : null;
+    $('iscB_' + p.id).style.width = x == null ? '0' : `${puntaje(x, p) * 100}%`;
+    const el = $('iscX_' + p.id); el.textContent = '';
+    if (x == null) { el.textContent = '--'; return; }
+    const b = document.createElement('b'); b.textContent = `${fmt(x, p.dec)} ${p.unidad}`;
+    el.append(b, ` → ${Math.round(puntaje(x, p) * 100)}/100`);
+  });
+  const vals = ven.filter(d => d.v.isc != null);
+  if (vals.length) {
+    const prom = vals.reduce((s, d) => s + d.v.isc, 0) / vals.length;
+    const mejor = vals.reduce((a, d) => d.v.isc > a.v.isc ? d : a);
+    const buenos = vals.filter(d => d.v.isc > 50).length;
+    $('iscProm').textContent = Math.round(prom); $('iscPromT').textContent = nivelIsc(Math.round(prom))[1];
+    $('iscMejor').textContent = mejor.v.isc; $('iscMejorT').textContent = `a las ${hhmm(mejor.t)}`;
+    $('iscBueno').textContent = `${Math.round(100 * buenos / vals.length)} %`;
+    $('iscBuenoT').textContent = 'de los registros con índice > 50';
+  } else ['iscProm', 'iscMejor', 'iscBueno'].forEach(k => $(k).textContent = '--');
 }
 
 // ============================ CORRELACION ============================
@@ -826,7 +991,9 @@ function sparkline(cv, lista, f, color) {
 }
 
 function pintarHistorico() {
-  const v = varHist === 'ene' ? { f: ENE.f, nombre: 'Energía acumulada', unidad: 'Wh', dec: 4, color: '--c-ene' } : VARS.find(x => x.id === varHist);
+  const v = varHist === 'ene' ? { f: ENE.f, nombre: 'Energía acumulada', unidad: 'Wh', dec: 4, color: '--c-ene' }
+          : varHist === 'isc' ? { f: 'isc', nombre: 'Índice de secado', unidad: '/100', dec: 0, color: '--ok' }
+          : VARS.find(x => x.id === varHist);
   const ven = enVentana();
   const paso = Math.max(1, Math.floor(ven.length / 1500));
   const p = ven.filter((d, i) => i % paso === 0 || i === ven.length - 1);
