@@ -474,17 +474,22 @@ function convertir(f) {
 }
 async function cargarTodo() {
   const j = await pedir(MAX_RES);
-  datos = j.feeds.filter(f => f && f.created_at).map(convertir);
+  datos = j.feeds.filter(f => f && f.created_at).map(convertir).sort((a, b) => a.t - b.t);
 }
 async function actualizar() {
   try {
     if (!datos.length) await cargarTodo();
     else {
       const j = await pedir(20);
-      const ult = datos[datos.length - 1].id;
-      const nuevos = j.feeds.filter(f => f.entry_id > ult).map(convertir);
-      if (nuevos.length && nuevos[0].id > ult + 1 && nuevos.length === 20) await cargarTodo();   // hueco grande: recargar
-      else datos.push(...nuevos);
+      // Por id (no por posición): los datos del respaldo del ESP32 llegan después con su hora original
+      const ult = datos.reduce((m, d) => Math.max(m, d.id), 0);
+      const nuevos = j.feeds.filter(f => f.entry_id > ult).map(convertir).sort((a, b) => a.id - b.id);
+      if (nuevos.length && nuevos[0].id > ult + 1 && nuevos.length === 20) await cargarTodo();   // lote grande: recargar
+      else if (nuevos.length) {
+        const atrasado = nuevos.some(n => n.t < datos[datos.length - 1].t);
+        datos.push(...nuevos);
+        if (atrasado) datos.sort((a, b) => a.t - b.t);
+      }
     }
     errorCont = 0;
     $('aviso').style.display = 'none';
