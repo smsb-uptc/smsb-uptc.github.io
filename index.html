@@ -143,6 +143,8 @@ main.wrap { padding-block: 18px 40px; display: grid; gap: 18px; }
 .info .k { font-size: 12px; color: var(--muted); }
 .info .x { font-size: 16px; font-weight: 600; margin-top: 2px; }
 .info .x.big { font: 700 22px var(--f-display); color: var(--accent); }
+.sdest::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.sdest.ok { color: var(--ok) !important; } .sdest.warn { color: var(--warn) !important; } .sdest.bad { color: var(--bad) !important; } .sdest.nd { color: var(--muted) !important; }
 
 /* ---------- historico ---------- */
 .hist .lienzo { position: relative; height: 340px; margin-top: 12px; }
@@ -277,6 +279,7 @@ footer a { color: var(--muted); }
   <div class="wrap">
     <span class="msg" id="estadoMsg">Cargando datos del canal…</span>
     <span class="sep"></span>
+    <span>microSD: <b class="sdest" id="eSD">--</b></span>
     <span>Último dato: <b class="num" id="eUltimo">--</b></span>
     <span>Registros en la ventana: <b class="num" id="eN">--</b></span>
     <span>Canal: <b class="num" id="eCanal">--</b></span>
@@ -362,6 +365,8 @@ footer a { color: var(--muted); }
         <div><div class="k">Tiempo registrando</div><div class="x num" id="iDuracion">--</div></div>
         <div><div class="k">Periodo de publicación</div><div class="x num" id="iPeriodo">--</div></div>
         <div><div class="k">Datos sin enviar (huecos)</div><div class="x num" id="iHuecos">--</div></div>
+        <div><div class="k">microSD del Arduino</div><div class="x sdest" id="iSD">--</div><div class="k" id="iSDdesde">&nbsp;</div></div>
+        <div><div class="k">Sincronía con la microSD</div><div class="x" id="iSinc">--</div><div class="k" id="iSincT">&nbsp;</div></div>
       </div>
     </div>
   </section>
@@ -712,7 +717,19 @@ function pintar() {
     let huecos = 0;
     for (let i = 1; i < ven.length; i++) if ((ven[i].t - ven[i - 1].t) / 1000 > per * 3) huecos++;
     $('iHuecos').textContent = huecos ? `${huecos} corte${huecos > 1 ? 's' : ''}` : 'Ninguno';
+
+    // ---- microSD: estado (tercer campo del status) y sincronia de muestras ----
+    const sd = estadoSD(ult.status);
+    let k = datos.length - 1;                               // desde cuando esta en ese estado
+    while (sd && k > 0 && estadoSD(datos[k - 1].status) === sd) k--;
+    $('iSDdesde').textContent = sd ? `desde ${fechaHora(datos[k].t)}` : 'el ESP32 aún no informa el estado de la SD';
+    const rec = datos.slice(-10).filter(d => d.v.field8 != null);
+    const sinc = rec.length && rec.every(d => d.v.field8 % 30 === 0);
+    $('iSinc').textContent = !rec.length ? '--' : sinc ? '✔ Mismas muestras' : 'No sincronizado';
+    $('iSinc').style.color = !rec.length ? '' : sinc ? 'var(--ok)' : 'var(--warn)';
+    $('iSincT').textContent = sinc ? 'ThingSpeak publica la misma muestra que guarda la SD (cada 30 s)' : 'ThingSpeak y la SD guardan en momentos distintos';
   }
+  pintarSD(ult ? estadoSD(ult.status) : null);
 
   $('eUltimo').textContent = ult ? fechaHora(ult.t) : '--';
   revisarEstado();
@@ -721,6 +738,22 @@ function pintar() {
   pintarHistorico();
   pintarCorrelacion(ven);
   pintarTablas(ven);
+}
+
+// ============================ microSD ============================
+// status = "DD/MM/AA-HH:MM:SS-SD" (SD guardando, PAUSA, NOSD); los datos viejos no traen estado
+function estadoSD(status) {
+  const m = /^\d\d\/\d\d\/\d\d-\d\d:\d\d:\d\d-(SD|PAUSA|NOSD)\b/.exec(status || '');
+  return m ? m[1] : null;
+}
+const SD_TXT = {
+  SD:    ['ok',   'Conectada · guardando'],
+  PAUSA: ['warn', 'Conectada · registro en pausa'],
+  NOSD:  ['bad',  'Desconectada o no graba'],
+};
+function pintarSD(sd) {
+  const [cls, txt] = SD_TXT[sd] || ['nd', 'Sin información'];
+  ['eSD', 'iSD'].forEach(id => { const el = $(id); el.className = (id === 'iSD' ? 'x ' : '') + 'sdest ' + cls; el.textContent = txt; });
 }
 
 // ============================ GAUGES ============================
@@ -1172,6 +1205,7 @@ async function generarPdf() {
         ['Último dato (RTC)', `${st[0] || '--'} ${st[1] || ''}`, 'Muestra del Arduino', ult.v.field8 != null ? ult.v.field8.toLocaleString(ES) : '--'],
         ['Energía acumulada', `${fmt(ult.v.field7, 4)} Wh`, 'Energía en la ventana', `${fmt(cons, 4)} Wh`],
         ['Potencia promedio', ep.prom != null ? `${fmt(ep.prom, 2)} W` : '--', 'Entradas en ThingSpeak', datos.length.toLocaleString(ES)],
+        ['microSD del Arduino', (SD_TXT[estadoSD(ult.status)] || [, 'Sin información'])[1], '', ''],
       ],
     });
 
